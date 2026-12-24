@@ -46,10 +46,10 @@ html,body{margin:0;background:#f2f4f6;color:#5e6977;font:15px/1.5 system-ui,sans
   // 화면 코드가 쓰는 google.script.run 과 같은 모양의 통로
   function runner(ok, bad) {
     var o = {withSuccessHandler: function (f) { return runner(f, bad); }, withFailureHandler: function (f) { return runner(ok, f); }};
-    ['getData', 'saveEdit', 'renew', 'refreshNow', 'findBooks', 'applyBook'].forEach(function (n) {
-      o[n] = function () { call(n, [].slice.call(arguments)).then(function (r) { if (ok) ok(r); }, function (e) { if (bad) bad(e); }); };
-    });
-    return o;
+    // 어떤 기능을 받을지는 서버가 정한다. 새 기능이 생겨도 이 파일은 고치지 않는다
+    return new Proxy(o, {get: function (t, n) {
+      return t[n] || function () { call(n, [].slice.call(arguments)).then(function (r) { if (ok) ok(r); }, function (e) { if (bad) bad(e); }); };
+    }});
   }
   window.google = {script: {run: runner()}};
   function start(code) { (new Function('return (' + code + ')'))()(key, APP); }
