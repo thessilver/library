@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>우리 가족 도서관</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="가족 도서관">
+<meta name="theme-color" content="#f2f4f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101013" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="../icon.png">
+<link rel="apple-touch-icon" href="../icon.png">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<style>
+html,body{margin:0;background:#f2f4f6;color:#5e6977;font:15px/1.5 system-ui,sans-serif}
+@media(prefers-color-scheme:dark){html,body{background:#101013;color:#8f99a6}}
+.wait{text-align:center;padding:40px 20px}
+</style>
+</head>
+<body>
+<div id="app"><p class="wait">📚 불러오는 중…</p></div>
+<script>
+// 이 파일에는 접속 열쇠도, 가족 자료도, 화면 코드도 없다.
+// 열쇠는 받은 링크의 # 뒤에서 읽고, 화면 코드와 자료는 열쇠로 받아 이 기기에만 저장한다.
+(function () {
+  var APP = 'https://script.google.com/macros/s/AKfycbx13nEsnQ6J9xX-xZKXduoWVZJ00xV_in48_4noLx6hcrbTj54h9iyOxIprqA57crg3/exec';
+  function mem(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+  function say(t) { document.getElementById('app').innerHTML = '<p class="wait"></p>'; document.querySelector('.wait').textContent = t; }
+  var key = (location.hash.match(/^#([0-9a-f]{32})$/) || [])[1];
+  if (key) mem('sjlibKey', key); else key = mem('sjlibKey');
+  if (!key) { say('받은 링크로 다시 열어 주세요.'); return; }
+  // 아이폰은 홈 화면 앱의 저장 공간이 따로라, 추가할 때 주소에 열쇠가 남아 있어야 한다
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) {
+    var m = document.querySelector('link[rel=manifest]'); if (m) m.remove();
+    if (!location.hash) try { history.replaceState(null, '', '#' + key); } catch (e) {}
+  }
+  function call(fn, args) {
+    return fetch(APP, {method: 'POST', body: JSON.stringify({fn: fn, a: args}), credentials: 'omit'}).then(function (r) { return r.json(); })
+      .then(function (d) { if (d.e) throw new Error(d.e); return d.r; });
+  }
+  // 화면 코드가 쓰는 google.script.run 과 같은 모양의 통로
+  function runner(ok, bad) {
+    var o = {withSuccessHandler: function (f) { return runner(f, bad); }, withFailureHandler: function (f) { return runner(ok, f); }};
+    // 어떤 기능을 받을지는 서버가 정한다. 새 기능이 생겨도 이 파일은 고치지 않는다
+    return new Proxy(o, {get: function (t, n) {
+      return t[n] || function () { call(n, [].slice.call(arguments)).then(function (r) { if (ok) ok(r); }, function (e) { if (bad) bad(e); }); };
+    }});
+  }
+  window.google = {script: {run: runner()}};
+  function start(code) { (new Function('return (' + code + ')'))()(key, APP); }
+  var code = mem('sjlibCode'), shown = false;
+  if (code) try { start(code); shown = true; } catch (e) { mem('sjlibCode', ''); }
+  function update() {
+    call('code', [key]).then(function (c) {
+      if (c !== mem('sjlibCode')) mem('sjlibCode', c);
+      if (!shown) { shown = true; start(c); }
+    }).catch(function (e) { if (!shown) say('불러오지 못했어요. 인터넷 연결을 확인하고 다시 열어 주세요. (' + e.message + ')'); });
+  }
+  if (shown) setTimeout(update, 3000); else update();
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+})();
+</script>
+</body>
+</html>
