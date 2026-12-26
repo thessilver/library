@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>우리집</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; connect-src 'self' https://script.google.com https://script.googleusercontent.com; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="우리집">
+<meta name="theme-color" content="#f2f4f6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101013" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="preconnect" href="https://script.google.com">
+<style>
+html,body{margin:0;background:#f2f4f6;color:#191f28;font:16px/1.5 Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif}
+.gate{max-width:340px;margin:0 auto;padding:22vh 24px 24px;text-align:center}
+.gate h1{font-size:22px;margin:0 0 8px}.gate p{color:#5e6977;margin:0 0 20px;word-break:keep-all}
+.gate input{box-sizing:border-box;width:100%;font-size:22px;letter-spacing:.3em;text-align:center;padding:14px;margin:0 0 10px;border:1px solid #cdd3da;border-radius:14px;background:#fff;color:inherit}
+.gate button{width:100%;font:inherit;font-weight:700;padding:14px;border:0;border-radius:14px;background:#1b64da;color:#fff}
+.gate button:disabled{opacity:.6}.gate .err{color:#c92434;min-height:1.5em;margin:12px 0 0}
+@media(prefers-color-scheme:dark){html,body{background:#101013;color:#f2f4f6}.gate p{color:#8f99a6}.gate input{background:#1c1c21;border-color:#3a3a45}.gate .err{color:#ff8590}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// 이 파일에는 주소도, 열쇠도, 우리 집 자료도 없다. 서버 주소와 열쇠는 받은 링크의 # 뒤에서 읽고,
+// 화면 코드와 숫자는 비밀번호를 확인한 뒤에만 받아 이 기기에 저장한다.
+(function () {
+  var P = 'homeapp.', root = document.getElementById('app');
+  function mem(k, v) {
+    try {
+      if (v === undefined) return localStorage.getItem(P + k);
+      if (v === null) localStorage.removeItem(P + k); else localStorage.setItem(P + k, v);
+    } catch (e) { return null; }
+  }
+  var link = /^#([\w-]{40,120})\.([0-9a-f]{48})$/.exec(location.hash);
+  if (link) { if (link[2] !== mem('key')) wipe(); mem('app', link[1]); mem('key', link[2]); }
+  var app = mem('app'), key = mem('key'), ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  // 아이폰은 홈 화면 앱의 저장 공간이 따로라, 추가할 때 주소에 열쇠가 남아 있어야 한다
+  if (ios) { var mf = document.querySelector('link[rel=manifest]'); if (mf) mf.remove(); if (key && !location.hash) history.replaceState(null, '', '#' + app + '.' + key); }
+  else if (link) history.replaceState(null, '', location.pathname);
+  function wipe() { ['token', 'code', 'model', 'cv'].forEach(function (k) { mem(k, null); }); }
+
+  function call(fn, more) {
+    var q = {fn: fn, k: key, t: mem('token')};
+    for (var i in more || {}) q[i] = more[i];
+    return fetch('https://script.google.com/macros/s/' + app + '/exec', {method: 'POST', body: JSON.stringify(q), credentials: 'omit'})
+      .then(function (r) { return r.json(); }).then(function (d) { if (d.e) { var e = new Error(d.e); e.code = d.e; throw e; } return d.r; });
+  }
+  var WORDS = {pin: '비밀번호가 맞지 않아요.', locked: '여러 번 틀려 30분 동안 잠겼어요.', weak: '너무 쉬운 번호예요. 숫자 6자리 이상으로 정해 주세요.', key: '링크가 바뀌었어요. 새 링크로 열어 주세요.', closed: '등록 기간이 지났어요. Claude에게 다시 열어 달라고 말해 주세요.', already: '이미 비밀번호가 있어요. 화면을 새로 열어 주세요.'};
+  function words(e) { return WORDS[e.code] || (e.code ? '서버에서 처리하지 못했어요. 잠시 뒤 다시 해 주세요.' : '연결하지 못했어요. 인터넷을 확인해 주세요.'); }
+  function el(tag, text, cls) { var n = document.createElement(tag); if (text) n.textContent = text; if (cls) n.className = cls; return n; }
+  function say(title, text) { var g = el('main', '', 'gate'); g.append(el('h1', title), el('p', text)); root.replaceChildren(g); return g; }
+  function field(label) { var i = el('input'); i.type = 'password'; i.inputMode = 'numeric'; i.autocomplete = 'off'; i.maxLength = 12; i.placeholder = '······'; i.setAttribute('aria-label', label); return i; }
+
+  function gate(first) {
+    var g = say(first ? '비밀번호 정하기' : '비밀번호', first ? '우리 가족이 함께 쓸 숫자 6자리 이상을 정해 주세요. 새 폰에서 처음 열 때 한 번 묻습니다.' : '이 폰에서 처음 한 번만 넣으면 돼요.');
+    var f = el('form'), a = field('비밀번호'), b = first ? field('비밀번호 한 번 더') : null, go = el('button', first ? '정하기' : '열기'), err = el('p', '', 'err');
+    err.setAttribute('role', 'alert');
+    f.append(a); if (b) f.append(b); f.append(go, err); g.append(f); a.focus();
+    f.onsubmit = function (ev) {
+      ev.preventDefault();
+      if (!/^\d{6,12}$/.test(a.value)) { err.textContent = '숫자 6자리 이상을 넣어 주세요.'; return; }
+      if (b && a.value !== b.value) { err.textContent = '두 번호가 달라요.'; return; }
+      go.disabled = true; err.textContent = '확인하는 중…';
+      call(first ? 'setpin' : 'login', {pin: a.value, name: ios ? '아이폰' : /Android/.test(navigator.userAgent) ? '안드로이드' : 'PC'})
+        .then(function (r) { mem('token', r.t); boot(); }, function (e) { go.disabled = false; a.value = ''; if (b) b.value = ''; err.textContent = words(e); });
+    };
+  }
+  function ask() { say('우리집', '여는 중…'); call('hello').then(function (r) { gate(!r.ready); }, function (e) { say('열지 못했어요', words(e)); }); }
+  function boot() { say('우리집', '숫자를 불러오는 중…'); call('boot').then(function (r) { mem('code', r.code); mem('model', JSON.stringify(r.m)); start(); }, function (e) { if (e.code === 'login') ask(); else say('열지 못했어요', words(e)); }); }
+  function start() {
+    root.replaceChildren();
+    new Function('return (' + mem('code') + ')')()(root, {
+      model: JSON.parse(mem('model')),
+      refresh: function (fresh) {
+        return call('data', {fresh: !!fresh}).then(function (r) {
+          mem('model', JSON.stringify(r.m));
+          // 새 화면 코드는 받아 두었다가 다음에 열 때 쓴다
+          if (mem('cv') !== r.cv) call('boot').then(function (b) { mem('code', b.code); mem('cv', r.cv); }).catch(function () {});
+          return r.m;
+        }, function (e) { if (e.code === 'login' || e.code === 'key') { wipe(); ask(); } throw new Error(words(e)); });
+      },
+      link: function () { return location.origin + location.pathname + '#' + app + '.' + key; },
+      changePin: function (pin, next) { return call('changepin', {pin: pin, next: next, name: 'PIN 변경'}).then(function (r) { mem('token', r.t); }, function (e) { throw new Error(words(e)); }); },
+      logoutAll: function () { return call('logoutall').then(function () { wipe(); ask(); }, function (e) { throw new Error(words(e)); }); },
+      pref: function (k, v) { return mem('pref.' + k, v); }
+    });
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  if (!app || !key) { say('우리집', '받은 링크로 열어 주세요.'); return; }
+  if (mem('token') && mem('code') && mem('model')) { try { start(); return; } catch (e) { mem('code', null); } }
+  if (mem('token')) boot(); else ask();
+})();
+</script>
+</body>
+</html>
